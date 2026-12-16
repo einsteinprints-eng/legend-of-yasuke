@@ -2,7 +2,7 @@ import sys, json, base64, io, numpy as np
 from PIL import Image
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from slice import slice_sheet
-SH=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sheets') + '/'
+SH='/mnt/project-files/legend-of-yasuke/art/sheets/'
 def frames(sheet, colgap=10, rowgap=20):
     im,b=slice_sheet(SH+sheet, colgap=colgap, rowgap=rowgap)
     return im,b
@@ -79,5 +79,17 @@ items=[]
 for n,bx in zip(['stand','walk','cast','defeat'],b):
     img,pv=prep(im,bx,PS); items.append((n,img,pv))
 out['pilgrim'],n7=build('pilgrim',items)
+# Nami (faces left): leap and fan sweep touch on the sheet, so they are split by hand at x 832
+im,b=frames('nami.png',10)
+NS=68/292
+nb=[b[0], b[1], (605, 29, 832, 274), (832, 71, 1263, 333), b[3]]
+items=[]
+for n,bx in zip(['idle','crouch','leap','sweep','stagger'],nb):
+    bx=tuple(int(v) for v in bx)
+    img,pv=prep(im,bx,NS,None,n=='leap')
+    if n=='sweep':  # pivot on her feet, not the wind swirl
+        A2=np.array(im)[bx[1]:bx[3],bx[0]:bx[2],3]>60; h=A2.shape[0]; xs=np.where(A2[int(h*0.9):])[1]; xs=xs[xs>A2.shape[1]*0.35]; pv=xs.mean()*NS
+    items.append((n,img,pv))
+out['nami'],n8=build('nami',items)
 json.dump(out,open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'atlas.json'),'w'))
 print(n1,n2,n3,n4,n5, {k:v['f'] for k,v in out.items()})

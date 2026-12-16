@@ -1,6 +1,6 @@
 # The Legend of Yasuke
 
-An original arcade action game that runs in the browser. On the eve of his wedding, Yasuke's bride Hana is taken by Lord Arashi, and Yasuke climbs the Burning Terraces to win back the first of three storm seals.
+An original arcade action game that runs in the browser. On the eve of his wedding, Yasuke's bride Hana is taken by Lord Arashi, and Yasuke sets out to steal the three storm seals, starting with the Burning Terraces and the Flooded Foundry.
 
 ## Play
 
@@ -13,17 +13,19 @@ Open `index.html` in any modern browser. It's one file with nothing to install. 
 | Sword | Z or J |
 | Throw a bronze seal | C or L (hold to keep throwing), or Up + sword |
 | Descending slash | Down + sword in the air |
+| Climb a chain | Up at the chain, Down to slide, jump to leap off |
 | Brace on marked walls | Hold toward the wall in the air, then jump |
 | Pause | P, Esc or Enter |
 
 On phones and tablets the on-screen pad appears automatically.
 
-## What's in the first board
+## What's in it
 
-- Burning Terraces: cut counterweight ropes to raise the lifts, bounce off the war drum, ring the gong to lower the rope bridge.
+- Board 1, Burning Terraces: cut counterweight ropes to raise the lifts, bounce off the war drum, ring the gong to lower the rope bridge.
+- Board 2, Flooded Foundry: run the quays and iron gantries over the flood, climb chains, open two sluice wheels to raise the gate and power the freight lift.
 - Guards and pilgrims keep arriving, marching in or dropping from above. Slash a thrown charm to knock it back.
 - Lightning scrolls: grab one and lightning strikes down every enemy on screen.
-- Shiori, guardian of the Ember Seal, at the hillside shrine.
+- Shiori, guardian of the Ember Seal, at the hillside shrine, and Nami, guardian of the Tide Seal, who sweeps the vault one level at a time with her fan.
 - Original music: arcade themes in Japanese scales and a boom-bap beat for the board.
 
 ## Building

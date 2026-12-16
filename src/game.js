@@ -53,7 +53,7 @@ function cwRope(x, ground, k, lift) {
     fx: x - 197 * a, fy: ground - 328 * a, top: ground - 231 * a, bot: ground - 151 * a,
     wx: x - 45 * a, wy0: ground - 153 * a, wh: 143 * a };
 }
-const NATIVE = { yasuke: 1, shiori: -1, hana: 1, ren: 1, seals: 1, guard: 1, pilgrim: 1 }; // which way each sheet's art faces
+const NATIVE = { yasuke: 1, shiori: -1, hana: 1, ren: 1, seals: 1, guard: 1, pilgrim: 1, nami: -1 }; // which way each sheet's art faces
 function spr(a, f, x, y, face, o) {
   const fr = ATLAS[a].f[f], im = IMG[a];
   if (!fr || !im) return;
@@ -274,7 +274,7 @@ setInterval(() => {
 
 // ---------------------------------------------------------------- game state
 let hi = 0; try { hi = +localStorage.getItem('yasuke_hi') || 0; } catch (e) {}
-const G = { state: 'title', t: 0, timer: 0, score: 0, lives: 3, hp: 4, shield: false, seals: [false, false, false], paused: false, muted: false, flash: 0, shake: 0, hitstop: 0, banner: null };
+const G = { board: 1, state: 'title', t: 0, timer: 0, score: 0, lives: 3, hp: 4, shield: false, seals: [false, false, false], paused: false, muted: false, flash: 0, shake: 0, hitstop: 0, banner: null };
 let S = null, P = null, E = [], B = [], PART = [], FX = [], CORPSE = [], BOLT = [];
 const cam = { x: 0, y: 0 };
 function addScore(n, x, y) {
@@ -286,8 +286,10 @@ function addScore(n, x, y) {
 // ---------------------------------------------------------------- board 1: Burning Terraces
 // World units: 1 unit = 2 screen pixels. The ground is at y 230, the first ledge at -30, the summit at -290.
 // Each climb is 260 high, more than the tallest leap (about 242), so the lifted terraces are the way up.
-function buildBoard() {
-  const s = { name: 'BURNING TERRACES', w: 3440, solids: [], plats: [], lifts: [], ropes: [], vents: [], hazards: [], items: [], cps: [], placed: [], hints: [],
+function buildBoard() { return G.board === 2 ? buildBoard2() : buildBoard1(); }
+function buildBoard1() {
+  const s = { id: 1, bg: 'bg1', name: 'BURNING TERRACES', seal: 'ember', w: 3440, climbs: [], sluices: [], arenaY: -200, makeBoss: makeShiori,
+    card: ['CUT THE TWO COUNTERWEIGHT ROPES, RIDE THE TERRACES UP,', 'AND STEAL THE EMBER SEAL FROM THE HILLSIDE SHRINE.'], color: '#ff9a4a', solids: [], plats: [], lifts: [], ropes: [], vents: [], hazards: [], items: [], cps: [], placed: [], hints: [],
     camTop: -660, arenaX: 2960, killY: 440 };
   const sol = (x, y, w, h, k) => { const o = { x, y, w, h, k: k || 'earth' }; s.solids.push(o); return o; };
   const plat = (x, y, w, k) => { const o = { x, y, w, k: k || 'wood' }; s.plats.push(o); return o; };
@@ -349,6 +351,70 @@ function buildBoard() {
   return s;
 }
 
+// ---------------------------------------------------------------- board 2: Flooded Foundry
+// Quays at y 220 over dark water, iron gantries above, chains to climb. Two sluice wheels:
+// the first raises the hall gate, both together power the freight lift up to Nami's vault.
+function buildBoard2() {
+  const s = { id: 2, bg: 'bg2', name: 'FLOODED FOUNDRY', seal: 'tide', w: 3800, solids: [], plats: [], lifts: [], ropes: [], vents: [], hazards: [], items: [], cps: [], placed: [], hints: [],
+    climbs: [], sluices: [], camTop: -560, arenaX: 3200, arenaY: -250, arenaCamY: -550, killY: 440, makeBoss: makeNami,
+    card: ['OPEN BOTH SLUICES, RIDE THE FREIGHT LIFT,', 'AND STEAL THE TIDE SEAL FROM THE VAULT ABOVE THE SPILLWAY.'], color: '#7fe0d0' };
+  const sol = (x, y, w, h, k) => { const o = { x, y, w, h, k: k || 'quay' }; s.solids.push(o); return o; };
+  const plat = (x, y, w, k, post) => { const o = { x, y, w, k: k || 'plank', post }; s.plats.push(o); return o; };
+  const gantry = (x, y, post) => plat(x, y, 120, 'gantry', post);
+  const chain = (x, top, bot) => s.climbs.push({ x, top, bot, k: 'chain' });
+  const water = (x, w) => s.hazards.push({ x, y: 236, w, h: 210, k: 'water' });
+  s.gong = { x: -999, y: -999, r: 0, rung: true, ring: 0 };
+  s.bridge = { x: -999, y: 9999, w: 0, full: 0, k: 'bridge' };
+  // --- the loading quay
+  sol(-40, 220, 700, 220);
+  gantry(260, 110, 220); chain(286, 110, 220);
+  s.items.push({ type: 'rice', x: 350, y: 94 });
+  s.placed.push(['guard', 520, 220, 430, 640]);
+  // --- flooded channel: stepping posts, or the gantry above
+  water(660, 260);
+  sol(722, 198, 22, 242, 'post'); sol(796, 188, 22, 252, 'post'); sol(868, 202, 22, 238, 'post');
+  gantry(720, 60, 236);
+  s.items.push({ type: 'scroll', x: 780, y: 44 });
+  // --- the long quay to the hall gate
+  sol(920, 220, 800, 220);
+  gantry(1060, 90, 220); gantry(1300, 10, 220); chain(1326, 10, 220);
+  s.items.push({ type: 'crest', x: 1360, y: -6 });
+  s.placed.push(['pilgrim', 1120, 90], ['guard', 1180, 220, 1000, 1290], ['guard', 1520, 220, 1420, 1640]);
+  s.sluices.push({ x: 1672, y: 220, open: false, rot: 0, id: 1 });
+  s.gate = sol(1720, 100, 40, 120, 'gate'); s.gate.y1 = -40;
+  sol(1720, -470, 40, 570, 'rock'); sol(1720, 220, 40, 220);
+  // --- the great hall: low quays over the water, gantries climbing to the second sluice
+  sol(1760, 220, 300, 220); water(2060, 150); plat(2110, 214, 50);
+  sol(2210, 220, 400, 220); water(2610, 160);
+  sol(2770, 220, 352, 220);
+  gantry(1840, 60, 220); chain(1866, 60, 220);
+  gantry(2020, -60, 236); plat(2160, -180, 56);
+  s.items.push({ type: 'ivory', x: 2188, y: -196 });
+  gantry(2300, 60, 220);
+  s.items.push({ type: 'rice', x: 2360, y: 44 });
+  gantry(2480, -60, 220); chain(2506, -60, 220);
+  gantry(2660, -170, 236); gantry(2780, -170, 220); chain(2806, -170, 220);
+  s.sluices.push({ x: 2870, y: -170, open: false, rot: 0, id: 2 });
+  s.items.push({ type: 'scroll', x: 2420, y: 204 });
+  s.placed.push(['guard', 1900, 220, 1780, 2050], ['pilgrim', 2080, -60], ['guard', 2400, 220, 2230, 2600], ['guard', 2520, -60, 2486, 2594], ['guard', 2900, 220, 2790, 3040], ['pilgrim', 2810, -170]);
+  // --- the freight lift and Nami's vault
+  const lift = { x: 3050, w: 72, y0: 212, y1: -300, y: 212, k: 'lift', st: 'locked', t: 0 };
+  s.lifts.push(lift); s.plats.push(lift); s.freight = lift;
+  sol(3122, -260, 620, 700, 'rock');
+  sol(3122, -300, 620, 40);
+  sol(3742, -820, 80, 1260, 'rock');
+  gantry(3240, -390, -300); gantry(3520, -390, -300); gantry(3380, -475, -300); chain(3440, -475, -300);
+  s.altar = { x: 3636, y: -300 };
+  s.cps.push({ x: 140, y: 220 }, { x: 960, y: 220, any: true }, { x: 1800, y: 220, any: true }, { x: 2800, y: 220, any: true }, { x: 3160, y: -300 });
+  s.zones = [{ x0: 150, x1: 650, y: 220 }, { x0: 950, x1: 1700, y: 220 }, { x0: 1780, x1: 3040, y: 220 }, { x0: 1820, x1: 2920, y: -60, air: true }];
+  s.waveT = 360;
+  s.hints.push({ x0: 180, x1: 420, y0: 60, y1: 240, txt: 'HOLD UP AT A CHAIN TO CLIMB. JUMP TO LEAP OFF' });
+  s.hints.push({ x0: 1540, x1: 1722, y0: 120, y1: 240, txt: 'SLASH THE SLUICE WHEEL TO OPEN THE GATE', need: 1 });
+  s.hints.push({ x0: 2900, x1: 3122, y0: 120, y1: 240, txt: 'OPEN BOTH SLUICES TO POWER THE FREIGHT LIFT', need: 2 });
+  s.hints.push({ x0: 2640, x1: 2960, y0: -280, y1: -100, txt: 'SLASH THE WHEEL OR THROW A SEAL AT IT', need: 2 });
+  return s;
+}
+
 // ---------------------------------------------------------------- bodies and collision
 function moveBody(o, grav, maxFall) {
   const hw = o.hw, hh = o.crouch ? 22 : o.hh;
@@ -395,7 +461,7 @@ function onScreen(x, y, m) { m = m || 0; return x > cam.x - m && x < cam.x + W +
 // ---------------------------------------------------------------- flow
 function newPlayer(x, y) {
   return { x, y, vx: 0, vy: 0, hw: 7, hh: 34, face: 1, onGround: false, ground: null, jumpHold: 0, slash: 0, slashCd: 0, inv: 90, anim: 0, drop: 0, dead: 0, crouch: false,
-    coyote: 0, buffer: 0, glide: false, leaping: false, air: false, brace: 0, braceCd: 0, lockX: 0, dive: false, throwT: 0, throwCd: 0, hurtT: 0, swordBuf: 0 };
+    coyote: 0, buffer: 0, glide: false, leaping: false, air: false, brace: 0, braceCd: 0, lockX: 0, dive: false, throwT: 0, throwCd: 0, hurtT: 0, swordBuf: 0, climb: null, climbCd: 0 };
 }
 function makeEnemy(p) {
   const e = { type: p[0], x: p[1], y: p[2], sx: p[1], sy: p[2], l: p[3], r: p[4], vx: 0, vy: 0, hw: 7, hh: 38, face: -1, onGround: false, ground: null, drop: 0, hp: 1,
@@ -403,12 +469,13 @@ function makeEnemy(p) {
   if (e.type === 'pilgrim') { e.hh = 29; e.st = 'stand'; e.t = 60 + Math.random() * 60; }
   return e;
 }
-function newGame() { G.score = 0; G.lives = 3; G.seals = [false, false, false]; startBoard(); }
+function b2Open() { try { return localStorage.getItem('yasuke_b2') === '1'; } catch (e) { return false; } }
+function newGame(board) { G.score = 0; G.lives = 3; G.seals = [board === 2, false, false]; G.board = board || 1; startBoard(); }
 function startBoard() {
   S = buildBoard();
   S.cp = 0; S.locked = false;
   E = S.placed.map(makeEnemy);
-  S.boss = makeShiori();
+  S.boss = S.makeBoss();
   B = []; PART = []; FX = []; CORPSE = []; BOLT = []; G.banner = null;
   G.hp = 4; G.shield = false;
   P = newPlayer(S.cps[0].x, S.cps[0].y);
@@ -418,7 +485,7 @@ function startBoard() {
 }
 function snapCam() { cam.x = camTargetX(); cam.y = camTargetY(); }
 function camTargetX() { return S.locked ? S.arenaX : clamp(P.x - W * 0.42 + P.face * 18, 0, S.w - W); }
-function camTargetY() { return clamp(P.y - 172, S.camTop, 0); }
+function camTargetY() { return S.locked && S.arenaCamY !== undefined ? S.arenaCamY : clamp(P.y - 172, S.camTop, 0); }
 function respawn() {
   G.lives--;
   if (G.lives <= 0) { G.state = 'gameover'; G.timer = 0; playMusic(null); return; }
@@ -428,8 +495,8 @@ function respawn() {
   E = E.filter(e => !e.spawned);
   for (const e of E) if (!e.dead) Object.assign(e, makeEnemy([e.type, e.sx, e.sy, e.l, e.r]));
   S.waveT = 300;
-  B = []; G.banner = null;
-  if (!S.boss.beaten) { S.boss = makeShiori(); S.locked = false; }
+  B = []; G.banner = null; S.gust = null;
+  if (!S.boss.beaten) { S.boss = S.makeBoss(); S.locked = false; }
   snapCam();
   G.state = 'play';
   playMusic('board');
@@ -438,7 +505,7 @@ function respawn() {
 // ---------------------------------------------------------------- player
 // Leaps are tall and floaty: hold A to rise higher, keep holding while falling to glide.
 const MOVE = {
-  run: 2.7, accel: 0.7, decel: 1.0, airAccel: 0.42, airMax: 1.12,
+  run: 3.0, accel: 0.75, decel: 1.0, airAccel: 0.42, airMax: 1.12,
   jumpV: -8.8, holdGrav: 0.13, holdFrames: 32, rise: 0.34, fall: 0.3, maxFall: 7,
   cut: 0.62, glideGrav: 0.07, glideMax: 1.5, coyote: 7, buffer: 8,
   braceSlide: 0.8, pushVX: 3.0, pushVY: -8.4, diveV: 6.5, drumV: -10.6, bounceV: -7.4,
@@ -452,6 +519,12 @@ function updatePlayer() {
   if (p.lockX > 0) p.lockX--;
   const ctl = p.hurtT <= 0;
   const ax = ctl ? held.right - held.left : 0;
+  if (p.climbCd > 0) p.climbCd--;
+  if (!p.climb && ctl && held.up && !p.dive && p.climbCd <= 0 && p.swordBuf <= 0 && !press.sword && S.climbs.length) {
+    const c = S.climbs.find(c => Math.abs(p.x - c.x) < 12 && p.y > c.top + 26 && p.y - 30 < c.bot);
+    if (c) { p.climb = c; p.x = c.x; p.vx = 0; p.vy = 0; p.brace = 0; p.glide = false; p.leaping = false; p.jumpHold = 0; p.crouch = false; p.onGround = false; p.ground = null; p.slash = 0; sfx('brace'); }
+  }
+  if (p.climb) { climbPlayer(p, ax, ctl); playerTail(p, ctl); return; }
   const wasCrouch = p.crouch;
   p.crouch = ctl && p.onGround && held.down && !p.dive;
   if (wasCrouch && !p.crouch && p.onGround && solidHit(p.x - p.hw, p.y - 34, p.hw * 2, 12)) p.crouch = true;
@@ -521,12 +594,15 @@ function updatePlayer() {
   }
   if (p.onGround && !wasGround && fv > 3.5) for (let i = 0; i < 6; i++) PART.push({ x: p.x + rnd(-6, 6), y: p.y, vx: rnd(-1.5, 1.5), vy: rnd(-0.8, 0), life: 14, c: 'rgba(230,220,200,0.7)', s: 2 });
   if (p.glide && G.t % 4 === 0) PART.push({ x: p.x - p.face * 8 + rnd(-3, 3), y: p.y - rnd(6, 26), vx: -p.vx * 0.3, vy: -0.6, life: 14, c: 'rgba(255,255,255,0.55)', s: 1 });
+  playerTail(p, ctl);
+}
+function playerTail(p, ctl) {
   const bd = bounds(); p.x = clamp(p.x, bd[0], bd[1]);
   // attacks: B slashes, Up + B throws a seal, Down + B in the air dives
   if (ctl && press.sword) p.swordBuf = 6; else if (p.swordBuf > 0) p.swordBuf--;
   if (ctl && (press.star || (held.star && p.throwCd <= 0))) { p.swordBuf = 0; throwSeal(); }
   else if (p.swordBuf > 0 && held.up && ctl) { p.swordBuf = 0; throwSeal(); }
-  else if (p.swordBuf > 0 && held.down && !p.onGround && !p.brace && !p.dive && ctl) { p.swordBuf = 0; p.dive = true; p.slash = 0; p.glide = false; p.vx *= 0.5; sfx('slash'); }
+  else if (p.swordBuf > 0 && held.down && !p.onGround && !p.brace && !p.dive && !p.climb && ctl) { p.swordBuf = 0; p.dive = true; p.slash = 0; p.glide = false; p.vx *= 0.5; sfx('slash'); }
   else if (p.swordBuf > 0 && p.slashCd <= 0 && !p.dive && ctl) {
     p.swordBuf = 0; p.slash = 16; p.slashCd = 13; p.air = !p.onGround; sfx('slash');
     if (p.air && p.vy > 0) p.vy *= 0.5;
@@ -539,9 +615,28 @@ function updatePlayer() {
   for (const hz of S.hazards) if (overlap(pbox(), [hz.x, hz.y, hz.w, hz.h])) { killPlayer(true); return; }
   if (p.y > S.killY) { killPlayer(true); return; }
   // checkpoints
-  for (let i = S.cp + 1; i < S.cps.length; i++) { const c = S.cps[i]; if (p.x >= c.x && Math.abs(p.y - c.y) < 70) { S.cp = i; sfx('pick'); FX.push({ x: c.x, y: c.y - 40, txt: 'CHECKPOINT', life: 70, c: '#ffd34a' }); } }
+  for (let i = S.cp + 1; i < S.cps.length; i++) { const c = S.cps[i]; if (p.x >= c.x && (c.any || Math.abs(p.y - c.y) < 70)) { S.cp = i; sfx('pick'); FX.push({ x: c.x, y: c.y - 40, txt: 'CHECKPOINT', life: 70, c: '#ffd34a' }); } }
   // the arena
-  if (!S.locked && !S.boss.beaten && p.x > S.arenaX + 40 && p.y < -200) lockArena();
+  if (!S.locked && !S.boss.beaten && p.x > S.arenaX + 40 && p.y < S.arenaY) lockArena();
+}
+// On a chain, pipe or trunk: up and down climb, left and right turn to strike, jump leaps off.
+function climbPlayer(p, ax, ctl) {
+  const c = p.climb;
+  p.glide = false; p.dive = false; p.crouch = false; p.onGround = false; p.ground = null; p.vx = 0; p.vy = 0;
+  if (ax) p.face = ax;
+  p.x = c.x;
+  if (ctl && press.jump) {
+    p.climb = null; p.climbCd = 12;
+    if (held.down) { p.vy = 1; return; }
+    const d = ax || p.face; p.face = d;
+    p.vy = MOVE.jumpV * 0.95; p.jumpHold = MOVE.holdFrames; p.leaping = true; p.vx = d * MOVE.run * 1.05; p.lockX = 5; sfx('jump');
+    for (let i = 0; i < 5; i++) PART.push({ x: p.x, y: p.y - 18 + rnd(-6, 6), vx: -d * rnd(0.5, 1.5), vy: rnd(-0.5, 0.5), life: 14, c: 'rgba(230,220,200,0.8)', s: 2 });
+    return;
+  }
+  const v = !ctl || p.slash > 0 || p.throwT > 0 ? 0 : held.up ? -2.4 : held.down ? 3 : 0;
+  p.y = Math.max(c.top + 34, p.y + v);
+  p.climbStep = (p.climbStep || 0) + Math.abs(v);
+  if (p.y >= c.bot) { p.y = c.bot; p.climb = null; p.climbCd = 10; }
 }
 function pbox() { const p = P, h = p.crouch ? 22 : 34; return [p.x - 6, p.y - h + 2, 12, h - 2]; }
 function slashBox() {
@@ -562,7 +657,7 @@ function throwSeal() {
 function hurtPlayer(fromX) {
   const p = P;
   if (p.inv > 0 || p.dead || G.state !== 'play') return;
-  p.inv = 75; p.hurtT = 18; p.brace = 0; p.dive = false; p.slash = 0; p.leaping = false; p.jumpHold = 0;
+  p.inv = 75; p.hurtT = 18; p.climb = null; p.climbCd = 20; p.brace = 0; p.dive = false; p.slash = 0; p.leaping = false; p.jumpHold = 0;
   p.vy = -3.6; p.vx = (p.x < fromX ? -1 : 1) * 2.2; G.hitstop = 5; G.shake = 6;
   if (G.shield) { G.shield = false; sfx('clink'); burst(p.x, p.y - 18, '#e0a050', 14); return; }
   G.hp--; sfx('hurt'); burst(p.x, p.y - 18, '#c0262e', 10);
@@ -571,7 +666,7 @@ function hurtPlayer(fromX) {
 function killPlayer(fell) {
   const p = P;
   if (p.dead) return;
-  p.dead = 1; G.hp = 0; p.vx = 0; p.vy = fell ? 0 : -2; p.fell = fell; p.brace = 0; p.dive = false; p.slash = 0;
+  p.dead = 1; p.climb = null; G.hp = 0; p.vx = 0; p.vy = fell ? 0 : -2; p.fell = fell; p.brace = 0; p.dive = false; p.slash = 0;
   G.state = 'dying'; G.timer = 110; G.shake = 10; sfx('die');
   if (fell) burst(p.x, Math.min(p.y, cam.y + H), '#ff9a3a', 24);
 }
@@ -587,6 +682,8 @@ function updateLifts() {
     else if (L.st === 'bottom') { if (riding) { if (++L.t > 12) L.st = 'up'; } else L.t = 0; }
     L.y += v; L.dy = v;
   }
+  if (S.gate && S.gateOpen && S.gate.y > S.gate.y1) { S.gate.y = Math.max(S.gate.y1, S.gate.y - 1.6); if (G.t % 8 === 0) sfx('brace'); G.shake = Math.max(G.shake, 1); }
+  for (const w of S.sluices) if (w.open && w.spin > 0) { w.rot += w.spin * 0.02; w.spin--; }
   if (S.bridge.w < S.bridge.full && S.gong.rung) { S.bridge.w = Math.min(S.bridge.full, S.bridge.w + 5); if (G.t % 6 === 0) sfx('brace'); }
   if (S.gong.ring > 0) S.gong.ring--;
   if (S.drumHit > 0) S.drumHit--;
@@ -604,6 +701,15 @@ function cutRope(r) {
   for (let i = 0; i < 10; i++) PART.push({ x: r.x, y: (r.top + r.bot) / 2, vx: rnd(-1.5, 1.5), vy: rnd(-2, 0), life: 24, c: '#c8a46a', s: 1, g: 0.15 });
   FX.push({ x: r.lift.x + r.lift.w / 2, y: r.lift.y - 30, txt: 'THE TERRACE RISES', life: 80, c: '#ffd34a' });
 }
+function openSluice(w) {
+  if (w.open) return;
+  w.open = true; w.spin = 90; sfx('rope'); G.hitstop = 3; G.shake = 4;
+  for (let i = 0; i < 14; i++) PART.push({ x: w.x, y: w.y - 26, vx: rnd(-2, 2), vy: rnd(-2.5, 0.5), life: 30, c: i % 2 ? '#9fe0d8' : '#e8f8f4', s: 2, g: 0.12 });
+  if (w.id === 1) { S.gateOpen = true; FX.push({ x: w.x - 40, y: w.y - 60, txt: 'THE HALL GATE RISES', life: 90, c: '#9fe0d8' }); }
+  if (S.sluices.every(v => v.open)) { S.powered = true; S.freight.st = 'bottom'; G.banner = { txt: 'BOTH SLUICES OPEN. THE FREIGHT LIFT HAS POWER', t: 160 }; sfx('gong'); }
+  else if (w.id === 2) FX.push({ x: w.x, y: w.y - 60, txt: 'ONE SLUICE LEFT', life: 90, c: '#9fe0d8' });
+}
+function sluiceBox(w) { return [w.x - 12, w.y - 44, 24, 32]; }
 function ventBox(v) { return [v.x - 7, v.y - 46, 14, 46]; }
 
 // ---------------------------------------------------------------- enemies
@@ -617,7 +723,7 @@ function updateWaves() {
   const side = Math.random() < 0.5 ? -1 : 1, type = Math.random() < 0.7 ? 'guard' : 'pilgrim';
   const ex = side < 0 ? cam.x - 14 : cam.x + W + 14;
   let e;
-  if (type === 'guard' && ex > z.x0 && ex < z.x1 && Math.random() < 0.6) { // marches in from the edge
+  if (type === 'guard' && !z.air && ex > z.x0 && ex < z.x1 && Math.random() < 0.6) { // marches in from the edge
     e = makeEnemy(['guard', ex, z.y, z.x0, z.x1]); e.face = -side;
   } else { // drops in from the treetops above
     const x = clamp(P.x + side * rnd(60, 150), z.x0, z.x1);
@@ -674,17 +780,18 @@ function hitEnemy(e) {
 // ---------------------------------------------------------------- Shiori, guardian of the Ember Seal
 // She throws her rope dart along the floor (jump it), then reels it in: that is the opening to strike.
 // Below half health she also leaps to the shrine walls and throws down at an angle.
-function makeShiori() { return { x: 0, y: -290, vx: 0, vy: 0, hw: 7, hh: 31, face: -1, hp: 8, max: 8, st: 'wait', t: 0, inv: 0, dart: null, onGround: false, ground: null, drop: 0, anim: 0, beaten: false, gone: false, guardT: 0 }; }
+function makeShiori() { return { kind: 'shiori', name: 'SHIORI', title: 'SHIORI, GUARDIAN OF THE EMBER SEAL', x: 0, y: -290, vx: 0, vy: 0, hw: 7, hh: 31, face: -1, hp: 8, max: 8, st: 'wait', t: 0, inv: 0, dart: null, onGround: false, ground: null, drop: 0, anim: 0, beaten: false, gone: false, guardT: 0 }; }
 function lockArena() {
   S.locked = true; S.cp = S.cps.length - 1;
   const b = S.boss;
   b.st = 'intro'; b.t = 80; b.x = S.arenaX + W - 70; b.y = -470; b.vy = 0; b.face = -1;
+  if (b.kind === 'nami') { b.x = 3440; b.y = -640; b.t = 90; }
   E.forEach(e => { if (!e.dead && e.x > S.arenaX - 40) e.dead = true; });
   B = B.filter(b => b.own === 'p');
   sfx('boss'); playMusic('boss');
-  G.banner = { txt: 'SHIORI, GUARDIAN OF THE EMBER SEAL', t: 150 };
+  G.banner = { txt: b.title, t: 150 };
 }
-function bossVulnerable(b) { return b.st === 'reel' || b.st === 'hold' || (b.st === 'recoil' && b.inv <= 0); }
+function bossVulnerable(b) { if (b.kind === 'nami') return b.st === 'fold'; return b.st === 'reel' || b.st === 'hold' || (b.st === 'recoil' && b.inv <= 0); }
 function hitBoss() {
   const b = S.boss;
   if (b.st === 'wait' || b.st === 'intro' || b.st === 'defeat' || b.gone || b.inv > 0) return 'none';
@@ -695,6 +802,7 @@ function hitBoss() {
   b.hp--; b.inv = 18; b.dart = null; G.hitstop = 4; G.shake = 4; sfx('kill');
   burst(b.x, b.y - 20, '#3ab0a0', 10);
   if (b.hp <= 0) { b.st = 'defeat'; b.t = 120; b.vx = 0; addScore(2000, b.x, b.y - 50); playMusic(null); return 'hit'; }
+  if (b.kind === 'nami') { b.st = 'recoil'; b.t = 26; b.vx = 0; return 'hit'; }
   b.st = 'recoil'; b.t = 34; b.vx = (b.x < P.x ? -1 : 1) * 1.5;
   return 'hit';
 }
@@ -708,6 +816,7 @@ function dartHead(d) { return [d.ox + d.dx * d.len, d.oy + d.dy * d.len]; }
 function updateBoss() {
   const b = S.boss;
   if (b.st === 'wait' || b.gone) return;
+  if (b.kind === 'nami') { updateNami(b); return; }
   b.anim++;
   if (b.inv > 0) b.inv--;
   if (b.guardT > 0) b.guardT--;
@@ -777,12 +886,91 @@ function updateBoss() {
   if (!P.dead && (b.st === 'idle' || b.st === 'stalk' || b.st === 'leap') && overlap([b.x - 7, b.y - 30, 14, 30], pbox())) hurtPlayer(b.x);
 }
 
+// ---------------------------------------------------------------- Nami, guardian of the Tide Seal
+// She points her fan at the level you stand on, then sweeps a wall of wind along it: change level.
+// When she folds the fan and crouches, close in and strike. Below half health she sweeps twice.
+const NAMI_SPOTS = [{ x: 3300, y: -390 }, { x: 3580, y: -390 }, { x: 3440, y: -475 }, { x: 3232, y: -300 }, { x: 3650, y: -300 }];
+const LANES = [-300, -390, -475];
+function makeNami() { return { kind: 'nami', name: 'NAMI', title: 'NAMI, GUARDIAN OF THE TIDE SEAL', x: 3440, y: -475, vx: 0, vy: 0, hw: 7, hh: 30, face: -1, hp: 8, max: 8, st: 'wait', t: 0, inv: 0, anim: 0, beaten: false, gone: false, guardT: 0, spot: 2, lane: 0, sweeps: 0 }; }
+function laneOf(y) { return y > -345 ? 0 : y > -432 ? 1 : 2; }
+function laneBand(i) { const top = i === 2 ? -600 : LANES[i + 1] + 4; return [top, LANES[i] + 2]; }
+function namiLeap(b) {
+  const far = NAMI_SPOTS.map((p, i) => i).filter(i => i !== b.spot).sort((a, c) => Math.abs(NAMI_SPOTS[a].x - P.x) - Math.abs(NAMI_SPOTS[c].x - P.x) + rnd(-120, 120)); // she lands within reach, so every opening can be taken
+  const i = far[0], sp = NAMI_SPOTS[i], T = 40;
+  b.spot = i; b.st = 'leap'; b.t = T; b.tx = sp.x; b.ty = sp.y;
+  b.vx = (sp.x - b.x) / T; b.vy = (sp.y - b.y) / T - 0.5 * 0.3 * T; b.face = Math.sign(sp.x - b.x) || b.face;
+  sfx('jump');
+}
+function updateNami(b) {
+  b.anim++;
+  if (b.inv > 0) b.inv--;
+  if (b.guardT > 0) b.guardT--;
+  const toP = Math.sign(P.x - b.x) || 1, phase2 = b.hp <= 4;
+  switch (b.st) {
+    case 'intro': b.vy += 0.35; b.y = Math.min(-475, b.y + b.vy); if (--b.t <= 0 && b.y >= -475) { b.st = 'idle'; b.t = 30; b.vy = 0; } break;
+    case 'idle': b.face = toP; if (--b.t <= 0 && !P.dead) { b.st = 'aim'; b.lane = laneOf(P.y); b.t = phase2 ? 36 : 50; b.sweeps = phase2 ? 2 : 1; } break;
+    case 'aim': b.face = toP; if (--b.t <= 0) { b.st = 'sweep'; b.t = 26; S.gust = { lane: b.lane, x: b.x + b.face * 14, dir: b.face, life: 140 }; sfx('dart'); sfx('fire'); } break;
+    case 'sweep':
+      if (--b.t <= 0) {
+        if (--b.sweeps > 0) { b.st = 'aim'; const l = laneOf(P.y); b.lane = l !== b.lane ? l : (b.lane + 1 + (Math.random() < 0.5 ? 1 : 0)) % 3; b.t = 30; }
+        else { b.st = 'fold'; b.t = phase2 ? 58 : 80; }
+      }
+      break;
+    case 'fold': if (--b.t <= 0) namiLeap(b); break;
+    case 'recoil': if (--b.t <= 0) namiLeap(b); break;
+    case 'leap':
+      b.vy += 0.3; b.x += b.vx; b.y += b.vy;
+      if (--b.t <= 0) { b.x = b.tx; b.y = b.ty; b.vx = b.vy = 0; b.st = 'idle'; b.t = phase2 ? 14 : 24; for (let i = 0; i < 6; i++) PART.push({ x: b.x + rnd(-6, 6), y: b.y, vx: rnd(-1.2, 1.2), vy: rnd(-1, 0), life: 16, c: 'rgba(200,220,230,0.7)', s: 2 }); }
+      break;
+    case 'defeat':
+      if (--b.t <= 0) {
+        b.gone = true; b.beaten = true; S.gust = null;
+        for (let i = 0; i < 30; i++) PART.push({ x: b.x + rnd(-10, 10), y: b.y - rnd(0, 30), vx: rnd(-1, 1), vy: rnd(-1.5, -0.2), life: 50, c: 'rgba(180,220,220,0.6)', s: 3 });
+        S.items.push({ type: 'tide', x: S.altar.x, y: S.altar.y - 40 });
+        G.banner = { txt: 'NAMI ESCAPES. TAKE THE TIDE SEAL FROM THE VAULT', t: 200 };
+        playMusic('board');
+      }
+      break;
+  }
+  if (!P.dead && (b.st === 'idle' || b.st === 'aim' || b.st === 'leap') && overlap([b.x - 7, b.y - 28, 14, 28], pbox())) hurtPlayer(b.x);
+}
+function updateGust() {
+  const g = S.gust;
+  if (!g) return;
+  g.x += g.dir * 6.5; g.life--;
+  const [top, bot] = laneBand(g.lane);
+  if (!P.dead && overlap([g.x - 14, top, 28, bot - top], pbox())) hurtPlayer(g.x - g.dir * 20);
+  if (g.life <= 0 || g.x < S.arenaX - 30 || g.x > S.arenaX + W + 30) S.gust = null;
+}
+function drawGust() {
+  const b = S.boss;
+  if (b && b.kind === 'nami' && b.st === 'aim' && (G.t >> 2) % 2) { // the fan points along a level
+    const [top, bot] = laneBand(b.lane);
+    ctx.fillStyle = 'rgba(160,230,220,0.10)'; ctx.fillRect(S.arenaX, Math.max(top, cam.y), W, bot - Math.max(top, cam.y));
+    for (let x = b.x + b.face * 20; x > S.arenaX && x < S.arenaX + W; x += b.face * 24) R(x, bot - 14, b.face * 10, 1, 'rgba(200,250,240,0.7)');
+  }
+  const g = S.gust;
+  if (!g) return;
+  const [top, bot] = laneBand(g.lane), t0 = Math.max(top, cam.y);
+  ctx.fillStyle = 'rgba(190,240,235,0.28)'; ctx.fillRect(g.x - 14, t0, 28, bot - t0);
+  for (let i = 0; i < 9; i++) { const y = t0 + ((i * 37 + G.t * 3) % Math.max(1, bot - t0)); R(g.x - g.dir * (8 + (i * 13) % 40), y, g.dir * 22, 1, 'rgba(235,255,250,0.85)'); }
+}
+function drawNami() {
+  const b = S.boss;
+  if (b.st === 'wait' || b.gone) return;
+  if (b.st === 'defeat' && (b.t >> 2) % 2) return;
+  const f = b.st === 'sweep' ? 'sweep' : b.st === 'fold' ? 'crouch' : b.st === 'leap' || b.st === 'intro' ? 'leap' : b.st === 'recoil' || b.st === 'defeat' ? 'stagger' : 'idle';
+  spr('nami', f, b.x, b.y, b.face, { flash: b.inv > 10 ? 0.7 : 0 });
+  if (b.st === 'fold' && (G.t >> 3) % 2) text('!', b.x, b.y - 36, '#ffd34a', 9, 'center');
+}
+
 // ---------------------------------------------------------------- attacks against the world
 function resolveAttacks() {
   if (P.dead) return;
   const sb = slashBox(), db = diveBox(), b = S.boss;
   if (sb) {
     for (const r of S.ropes) if (!r.cut && overlap(sb, [r.x - 3, r.top, 6, r.bot - r.top + 6])) cutRope(r);
+    for (const w of S.sluices) if (!w.open && overlap(sb, sluiceBox(w))) openSluice(w);
     for (const e of E) if (!e.dead && !e.slashed && overlap(sb, ebox(e))) { hitEnemy(e); e.slashed = true; }
     if (b.st !== 'wait' && !b.gone && !b.slashed && overlap(sb, [b.x - 8, b.y - 31, 16, 31])) { hitBoss(); b.slashed = true; }
     if (b.dart && b.dart.st === 'out') { const [hx, hy] = dartHead(b.dart); if (overlap(sb, [hx - 5, hy - 4, 10, 8])) { b.dart.st = 'reel'; b.st = 'reel'; sfx('clink'); sparks(hx, hy); } }
@@ -807,6 +995,8 @@ function updateBullets() {
       if (b.gone) continue;
       const bo = S.boss;
       if (!bo.gone && bo.st !== 'wait' && overlap([b.x - 5, b.y - 4, 10, 8], [bo.x - 8, bo.y - 31, 16, 31])) { hitBoss(); b.gone = true; continue; }
+      const sw = S.sluices.find(w => !w.open && overlap([b.x - 5, b.y - 4, 10, 8], sluiceBox(w)));
+      if (sw && b.kind === 'seal') { openSluice(sw); b.gone = true; continue; }
       const gg = S.gong;
       if (b.kind === 'seal' && Math.hypot(b.x - gg.x, b.y - gg.y) < gg.r + 4) {
         b.gone = true; gg.ring = 90; sfx('gong'); G.shake = 4;
@@ -831,7 +1021,7 @@ function updateItems() {
       if (it.type === 'crest') { G.shield = true; sfx('pick'); FX.push({ x: it.x, y: it.y - 10, txt: 'BRONZE SHIELD', life: 70, c: '#e0a050' }); burst(it.x, it.y, '#e0a050', 14); }
       if (it.type === 'ivory') { G.lives++; sfx('life'); FX.push({ x: it.x, y: it.y - 10, txt: '1UP', life: 80, c: '#fff4d8' }); burst(it.x, it.y, '#fff4d8', 14); }
       if (it.type === 'scroll') lightningScroll(it.x, it.y);
-      if (it.type === 'ember') { G.seals[0] = true; addScore(3000, it.x, it.y - 20); sfx('seal-get'); G.flash = 24; G.state = 'clear'; G.timer = 260; burst(it.x, it.y, '#ffb040', 30); }
+      if (it.type === 'ember' || it.type === 'tide') { G.seals[it.type === 'ember' ? 0 : 1] = true; G.clearSeal = it.type; addScore(3000, it.x, it.y - 20); sfx('seal-get'); G.flash = 24; G.state = 'clear'; G.timer = 260; burst(it.x, it.y, it.type === 'ember' ? '#ffb040' : '#7fe0d0', 30); }
     }
   }
 }
@@ -866,7 +1056,8 @@ function boltPath(b) {
 function burst(x, y, c, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = rnd(0.5, 3.5); PART.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, life: 20 + Math.random() * 20, c, s: 2, g: 0.12 }); } }
 function sparks(x, y) { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; PART.push({ x, y, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 2.5, life: 12, c: '#fff6a0', s: 1 }); } }
 function ambient() {
-  if (Math.random() < 0.35) PART.push({ x: cam.x + Math.random() * (W + 60) - 30, y: cam.y + H + 4, vx: rnd(-0.3, 0.3), vy: -rnd(0.4, 1.2), life: 300, c: Math.random() < 0.5 ? '#ffb04a' : '#ff6a2a', s: 1, sway: Math.random() * 6 });
+  if (S.id === 2) { if (Math.random() < 0.15) PART.push({ x: cam.x + Math.random() * (W + 60) - 30, y: cam.y + H + 4, vx: rnd(-0.2, 0.2), vy: -rnd(0.2, 0.6), life: 300, c: 'rgba(170,230,220,0.45)', s: 1, sway: Math.random() * 6 }); }
+  else if (Math.random() < 0.35) PART.push({ x: cam.x + Math.random() * (W + 60) - 30, y: cam.y + H + 4, vx: rnd(-0.3, 0.3), vy: -rnd(0.4, 1.2), life: 300, c: Math.random() < 0.5 ? '#ffb04a' : '#ff6a2a', s: 1, sway: Math.random() * 6 });
   for (const v of S.vents) if (v.st === 'fire' && onScreen(v.x, v.y, 20) && Math.random() < 0.6) PART.push({ x: v.x + rnd(-4, 4), y: v.y - rnd(20, 46), vx: rnd(-0.4, 0.4), vy: -rnd(0.6, 1.6), life: 26, c: '#ffd06a', s: 1 });
 }
 function updateParts() {
@@ -891,7 +1082,7 @@ function updateWorld() {
   for (const e of E) updateEnemy(e);
   for (const e of E) if (e.spawned && !e.dead && (e.y > S.killY || Math.abs(e.x - P.x) > 560)) e.dead = true;
   if (E.length > 40) E = E.filter(e => !(e.spawned && e.dead));
-  updateBoss();
+  updateBoss(); updateGust();
   if (G.state === 'play') resolveAttacks();
   updateBullets(); updateItems(); ambient(); updateParts();
   if (!P.dead) {
@@ -909,12 +1100,12 @@ function step() {
   if (G.paused) { if (press.start) togglePause(); return; }
   G.t++;
   switch (G.state) {
-    case 'title': if (anyPress()) { audioInit(); G.state = 'story'; G.timer = 0; playMusic('story'); } break;
+    case 'title': if (anyPress()) { audioInit(); if (held.down && b2Open()) newGame(2); else { G.state = 'story'; G.timer = 0; playMusic('story'); } } break;
     case 'story': G.timer++; if ((G.timer > 40 && anyPress()) || G.timer > 620) newGame(); break;
     case 'card': G.timer--; if (G.timer <= 0 || (G.timer < 180 && anyPress())) { G.state = 'play'; P.inv = 60; playMusic('board'); } break;
     case 'play': updateWorld(); break;
     case 'dying': updateWorld(); if (--G.timer <= 0) respawn(); break;
-    case 'clear': G.timer--; updateParts(); if (G.timer <= 0) { G.state = 'end'; G.timer = 0; playMusic('story'); } break;
+    case 'clear': G.timer--; updateParts(); if (G.timer <= 0) { if (G.board === 1) { G.board = 2; try { localStorage.setItem('yasuke_b2', '1'); } catch (e) {} startBoard(); } else { G.state = 'end'; G.timer = 0; playMusic('story'); } } break;
     case 'end': G.timer++; if (G.timer > 60 && anyPress()) { G.state = 'title'; G.timer = 0; } break;
     case 'gameover': G.timer++; if (G.timer > 50 && anyPress()) { G.lives = 3; G.score = 0; startBoard(); } break;
   }
@@ -927,7 +1118,7 @@ function drawPlayer() {
   let f = 'idle';
   if (p.dead) f = p.fell ? 'recoil' : 'kneel';
   else if (p.hurtT > 0) f = 'recoil';
-  else if (p.brace) f = 'brace';
+  else if (p.brace || (p.climb && p.slash <= 0 && p.throwT <= 0)) f = 'brace';
   else if (p.throwT > 0) f = 'throw';
   else if (p.slash > 0) f = p.slash > 12 ? 'windup' : p.slash > 5 ? 'impact' : 'recover';
   else if (p.dive || !p.onGround) f = 'jump';
@@ -940,7 +1131,7 @@ function drawPlayer() {
     ctx.fillStyle = 'rgba(255,240,200,0.45)'; ctx.beginPath(); ctx.moveTo(p.x - 10, p.y - 8); ctx.lineTo(p.x, p.y + 12); ctx.lineTo(p.x + 10, p.y - 8); ctx.fill();
     R(p.x - 0.5, p.y - 12, 1.5, 22, '#e8eef2');
   }
-  spr('yasuke', f, p.x, p.y, face);
+  spr('yasuke', f, p.x + (p.climb && f === 'brace' ? -p.face * 3 : 0), p.y + (p.climb ? ((p.climbStep >> 3) & 1) : 0), face);
   if (G.shield && !p.dead) { ctx.strokeStyle = 'rgba(224,160,80,' + (0.35 + Math.sin(G.t * 0.15) * 0.15) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y - 18, 22, 0, 6.28); ctx.stroke(); }
   if (p.slash > 5 && p.slash <= 12 && p.air) {
     ctx.strokeStyle = 'rgba(255,248,220,0.75)'; ctx.lineWidth = 2; ctx.beginPath();
@@ -983,8 +1174,15 @@ function drawShiori() {
 
 // ---------------------------------------------------------------- drawing: world
 function drawBackground() {
-  const bw = ENV.bg1.w / 2, bh = ENV.bg1.h / 2;
+  const bw = ENV[S.bg].w / 2, bh = ENV[S.bg].h / 2;
   const u = clamp(cam.x / Math.max(1, S.w - W), 0, 1), v = clamp((cam.y - S.camTop) / -S.camTop, 0, 1);
+  if (S.id === 2) {
+    R(0, 0, W, H, '#0c1a1c');
+    env('bg2', -u * (bw - W), -v * (bh - H));
+    R(0, 0, W, H, 'rgba(4,14,16,0.28)');
+    for (let i = 0; i < 14; i++) { const px = ((i * 67 - cam.x * 0.2) % W + W) % W, py = (i * 53 + G.t * (1.6 + (i % 3) * 0.5)) % (H + 20) - 10; R(px, py, 1, 3, 'rgba(170,230,225,0.35)'); }
+    return;
+  }
   R(0, 0, W, H, '#2a0e14');
   env('bg1', -u * (bw - W), -v * (bh - H));
   R(0, 0, W, H, 'rgba(24,6,12,0.22)'); // keeps the play layer readable over the scenery
@@ -1013,9 +1211,24 @@ function drawSolid(s) {
     for (let yy = s.y + 10; yy < s.y + s.h; yy += 28) if (yy > y0 - 10 && yy < y1) { R(x0, yy, x1 - x0, 3, '#e8e0cc'); R(x0, yy + 4, x1 - x0, 2, '#b3262e'); }
     if (s.y >= y0 - 1) R(x0, s.y, x1 - x0, 2, '#6a4a2a');
   } else if (s.k === 'rock') {
-    R(x0, y0, x1 - x0, y1 - y0, '#22161a');
-    for (let yy = Math.ceil(y0 / 18) * 18; yy < y1; yy += 18) R(x0, yy, x1 - x0, 1, '#2e1e22');
-    if (s.y + s.h <= y1 + 1) { R(x0, s.y + s.h - 4, x1 - x0, 4, '#120a0c'); for (let xx = Math.floor(x0 / 14) * 14; xx < x1; xx += 14) R(xx + 4, s.y + s.h, 3, 4 + (Math.abs(xx) * 7 % 5), '#22161a'); }
+    const c2 = S.id === 2, base = c2 ? '#182224' : '#22161a';
+    R(x0, y0, x1 - x0, y1 - y0, base);
+    for (let yy = Math.ceil(y0 / 18) * 18; yy < y1; yy += 18) R(x0, yy, x1 - x0, 1, c2 ? '#223032' : '#2e1e22');
+    if (s.y + s.h <= y1 + 1) { R(x0, s.y + s.h - 4, x1 - x0, 4, c2 ? '#0c1416' : '#120a0c'); for (let xx = Math.floor(x0 / 14) * 14; xx < x1; xx += 14) R(xx + 4, s.y + s.h, 3, 4 + (Math.abs(xx) * 7 % 5), base); }
+  } else if (s.k === 'quay') {
+    R(x0, y0, x1 - x0, y1 - y0, '#1e2a2c');
+    for (let yy = Math.ceil((y0 - s.y) / 12) * 12 + s.y; yy < y1; yy += 12) { R(x0, yy, x1 - x0, 1, '#141c1e'); for (let xx = Math.floor((x0 - s.x) / 26) * 26 + s.x + (((yy - s.y) / 12) % 2) * 13; xx < x1; xx += 26) R(xx, yy, 1, 12, '#141c1e'); }
+    if (s.y >= y0 - 1) { R(x0, s.y, x1 - x0, 3, '#5a6a6a'); R(x0, s.y + 3, x1 - x0, 1, '#2a3434'); for (let xx = Math.floor(x0 / 30) * 30 + 8; xx < x1; xx += 30) R(xx, s.y + 6, 2, 2, '#4a5656'); }
+    if (s.x >= x0 - 1) R(s.x, y0, 2, y1 - y0, '#101618');
+    if (s.x + s.w <= x1 + 1) R(s.x + s.w - 2, y0, 2, y1 - y0, '#101618');
+  } else if (s.k === 'post') {
+    R(x0, y0, x1 - x0, y1 - y0, '#3a2a1e'); R(s.x + 2, y0, 1, y1 - y0, '#5a4430'); R(s.x, s.y, s.w, 3, '#6a5238');
+    for (let yy = s.y + 18; yy < y1; yy += 22) R(s.x - 1, yy, s.w + 2, 2, '#4a4a52');
+  } else if (s.k === 'gate') {
+    R(x0, y0, x1 - x0, y1 - y0, '#2a2e34');
+    for (let xx = s.x + 4; xx < s.x + s.w; xx += 8) R(xx, y0, 3, y1 - y0, '#4a5058');
+    for (let yy = s.y + 10; yy < s.y + s.h; yy += 30) if (yy > y0 && yy < y1) R(x0, yy, x1 - x0, 3, '#5a6068');
+    if (s.y + s.h <= y1 + 1) for (let xx = s.x + 4; xx < s.x + s.w; xx += 8) R(xx, s.y + s.h, 3, 4, '#4a5058');
   } else if (s.k === 'drum') {
     const sq = S.drumHit > 0 ? 2 : 0;
     R(s.x, s.y + sq, s.w, s.h - sq, '#8a2a1e'); R(s.x, s.y + sq, s.w, 3, '#e8d8b0'); R(s.x + 1, s.y + 4 + sq, s.w - 2, 1, '#e0b04a'); R(s.x + 1, s.y + s.h - 3, s.w - 2, 1, '#e0b04a');
@@ -1044,8 +1257,50 @@ function drawPlat(p) {
     if (p.w >= p.full) env('bridge', 2538, t, 191, 0, 44, 104);
     return;
   }
+  if (p.k === 'gantry') { drawGantry(p); return; }
   if (!onScreen(p.x + p.w / 2, p.y, p.w)) return;
+  if (p.k === 'plank') { R(p.x, p.y, p.w, 5, '#4a3424'); R(p.x, p.y, p.w, 1, '#7a5a3a'); for (let x = p.x + 12; x < p.x + p.w; x += 14) R(x, p.y + 1, 1, 4, '#2e2016'); R(p.x + 3, p.y + 5, 3, 8, '#3a2818'); R(p.x + p.w - 6, p.y + 5, 3, 8, '#3a2818'); return; }
   mossLedge(p.x, p.y, p.w);
+}
+// the iron gantry art, its posts stretched down to the floor they stand on
+function drawGantry(p) {
+  const bot = Math.max(p.post || p.y + 83, p.y + 80);
+  if (!onScreen(p.x + 60, (p.y + bot) / 2, (bot - p.y) / 2 + 60)) return;
+  const y0 = p.y - 3;
+  env('gantry', p.x, y0, 0, 0, 240, 93);
+  for (let y = y0 + 46.5; y < bot - 24.5; y += 12) env('gantry', p.x, y, 0, 93, 240, Math.min(24, (bot - 24.5 - y) * 2));
+  env('gantry', p.x, bot - 24.5, 0, 117, 240, 49);
+}
+function drawChain(c) {
+  if (!onScreen(c.x, (c.top + c.bot) / 2, (c.bot - c.top) / 2 + 20)) return;
+  R(c.x - 4, c.top - 2, 8, 3, '#2a2a30');
+  for (let y = c.top + 1, i = 0; y < c.bot - 4; y += 5, i++) { if (i % 2) R(c.x - 0.5, y, 1.5, 6, '#6a6a74'); else { R(c.x - 2, y, 4, 6, '#55555e'); R(c.x - 1, y + 1, 2, 4, '#1a1a1e'); } }
+  ctx.strokeStyle = '#6a6a74'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x + 2, c.bot - 3, 3, Math.PI, Math.PI * 2.6); ctx.stroke();
+}
+function drawWater(hz) {
+  if (!onScreen(hz.x + hz.w / 2, hz.y, hz.w)) return;
+  ctx.fillStyle = grad('rgba(60,170,160,0.85)', '#04161a', hz.y, hz.y + 60); ctx.fillRect(hz.x, hz.y, hz.w, Math.min(hz.h, cam.y + H - hz.y + 4));
+  for (let x = hz.x; x < hz.x + hz.w; x += 6) { const h = Math.sin(G.t * 0.08 + x * 0.12) * 1.5; R(x, hz.y + h, 4, 1, 'rgba(190,250,240,0.6)'); }
+  for (let i = 0; i < hz.w / 30; i++) { const x = hz.x + ((i * 47 + G.t * 0.3) % hz.w); R(x, hz.y + 8 + (i * 13) % 30, 8, 1, 'rgba(140,220,210,0.25)'); }
+}
+function drawSluice(w) {
+  if (!onScreen(w.x, w.y - 30, 60)) return;
+  const cy = w.y - 28;
+  R(w.x - 3, cy, 6, 28, '#3a3a42'); R(w.x - 8, w.y - 3, 16, 3, '#2a2a30');
+  ctx.strokeStyle = w.open ? '#7fe0d0' : '#a0302a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(w.x, cy, 12, 0, 6.28); ctx.stroke();
+  ctx.strokeStyle = '#8a8a94'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = w.rot + i * Math.PI / 3; ctx.moveTo(w.x, cy); ctx.lineTo(w.x + Math.cos(a) * 12, cy + Math.sin(a) * 12); }
+  ctx.stroke();
+  ctx.fillStyle = '#c8c8d0'; ctx.beginPath(); ctx.arc(w.x, cy, 3, 0, 6.28); ctx.fill();
+  if (!w.open && (G.t >> 4) % 2) R(w.x + 15, cy - 14, 2, 6, '#ffd34a');
+}
+function drawVault() {
+  const x = S.altar.x, y = S.altar.y;
+  if (!onScreen(x, y - 60, 200)) return;
+  ctx.fillStyle = 'rgba(110,220,210,' + (0.08 + 0.04 * Math.sin(G.t * 0.1)) + ')'; ctx.beginPath(); ctx.arc(x, y - 40, 46, 0, 6.28); ctx.fill();
+  R(x - 30, y - 120, 60, 120, '#1c2426'); R(x - 34, y - 124, 68, 6, '#3a464a');
+  for (let yy = y - 112; yy < y; yy += 12) R(x - 30, yy, 60, 1, '#121a1c');
+  R(x - 14, y - 22, 28, 22, '#3a464a'); R(x - 16, y - 24, 32, 3, '#5a6a6e');
 }
 function drawRope(r) {
   if (!onScreen(r.x, r.top, 200)) return;
@@ -1115,6 +1370,7 @@ function drawItem(it) {
     R(it.x - 8, by - 6, 2, 1, '#e0b04a'); R(it.x + 6, by - 6, 2, 1, '#e0b04a'); R(it.x - 8, by + 5, 2, 1, '#e0b04a'); R(it.x + 6, by + 5, 2, 1, '#e0b04a');
     R(it.x, by - 3, 2, 2, '#2a6ac0'); R(it.x - 1, by - 1, 2, 2, '#2a6ac0'); R(it.x + 1, by - 1, 1, 1, '#2a6ac0'); R(it.x, by, 2, 2, '#2a6ac0'); R(it.x - 1, by + 2, 1, 1, '#2a6ac0');
   }
+  if (it.type === 'tide') { ctx.fillStyle = 'rgba(110,220,210,0.25)'; ctx.beginPath(); ctx.arc(it.x, by, 18 + Math.sin(G.t * 0.2) * 2, 0, 6.28); ctx.fill(); spr('seals', 'tide', it.x, by + 13, 1, { s: 0.9 }); }
   if (it.type === 'ember') { ctx.fillStyle = 'rgba(255,160,60,0.25)'; ctx.beginPath(); ctx.arc(it.x, by, 18 + Math.sin(G.t * 0.2) * 2, 0, 6.28); ctx.fill(); spr('seals', 'ember', it.x, by + 13, 1, { s: 0.9 }); }
   if ((G.t >> 3) % 3 === 0) R(it.x + rnd(-6, 6), by + rnd(-6, 6), 1, 1, '#fff');
 }
@@ -1130,14 +1386,16 @@ function drawParts() {
   for (const f of FX) text(f.txt, f.x, f.y, f.c || '#fff', 7, 'center');
 }
 function drawWorld() {
-  drawShrine();
+  if (S.id === 2) { drawVault(); for (const c of S.climbs) drawChain(c); }
+  else drawShrine();
   S.cps.forEach((c, i) => drawLantern(c, i <= S.cp));
   for (const r of S.ropes) drawRope(r);
-  for (const hz of S.hazards) drawPitFire(hz);
+  for (const hz of S.hazards) (hz.k === 'water' ? drawWater : drawPitFire)(hz);
   for (const s of S.solids) drawSolid(s);
   for (const p of S.plats) drawPlat(p);
   for (const v of S.vents) drawVent(v);
   drawGong(S.gong);
+  for (const w of S.sluices) drawSluice(w);
 }
 
 // ---------------------------------------------------------------- HUD and screens
@@ -1153,9 +1411,9 @@ function drawHUD() {
   text('SEALS', 360, 4, '#c8b8a8', 7);
   ['ember', 'tide', 'gale'].forEach((k, i) => spr('seals', k, 404 + i * 18, 14, 1, { s: 0.4, alpha: G.seals[i] ? 1 : 0.25 }));
   const b = S && S.boss;
-  if (b && b.st !== 'wait' && !b.gone && S.locked) { text('SHIORI', 140, 20, '#9fe0d0', 8, 'right'); R(144, 21, 160, 6, '#102420'); R(144, 21, 160 * Math.max(0, b.hp) / b.max, 6, '#3ab0a0'); }
+  if (b && b.st !== 'wait' && !b.gone && S.locked) { text(b.name, 140, 20, '#9fe0d0', 8, 'right'); R(144, 21, 160, 6, '#102420'); R(144, 21, 160 * Math.max(0, b.hp) / b.max, 6, '#3ab0a0'); }
   if (G.banner) { ctx.globalAlpha = Math.min(1, G.banner.t / 30); R(0, 36, W, 18, 'rgba(0,0,0,0.55)'); text(G.banner.txt, W / 2, 41, '#ffd34a', 8, 'center'); ctx.globalAlpha = 1; }
-  else if (G.state === 'play') for (const h of S.hints) if (P.x > h.x0 && P.x < h.x1 && P.y > h.y0 && P.y < h.y1) { R(0, 36, W, 16, 'rgba(0,0,0,0.45)'); text(h.txt, W / 2, 40, '#f0e6dc', 7, 'center'); break; }
+  else if (G.state === 'play') for (const h of S.hints) if ((!h.need || (h.need === 1 ? !S.gateOpen : !S.powered)) && P.x > h.x0 && P.x < h.x1 && P.y > h.y0 && P.y < h.y1) { R(0, 36, W, 16, 'rgba(0,0,0,0.45)'); text(h.txt, W / 2, 40, '#f0e6dc', 7, 'center'); break; }
 }
 function render() {
   ctx.setTransform(SC, 0, 0, SC, 0, 0);
@@ -1174,12 +1432,13 @@ function render() {
   for (const it of S.items) drawItem(it);
   for (const e of E) if (!e.dead && onScreen(e.x, e.y, 40)) (e.type === 'guard' ? drawGuard : drawPilgrim)(e);
   drawCorpses();
-  drawShiori();
+  if (S.boss.kind === 'nami') drawNami(); else drawShiori();
+  drawGust();
   drawPlayer(); drawBullets(); drawParts();
   ctx.restore();
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,240,220,' + G.flash / 30 + ')'; ctx.fillRect(0, 0, W, H); }
   drawHUD();
-  if (G.state === 'clear') { R(0, 104, W, 58, 'rgba(0,0,0,0.65)'); text('EMBER SEAL STOLEN', W / 2, 112, '#ffb040', 16, 'center'); text('+3000   ONE OF THREE STORM SEALS', W / 2, 138, '#fff', 8, 'center'); }
+  if (G.state === 'clear') { const t = G.clearSeal === 'tide'; R(0, 104, W, 58, 'rgba(0,0,0,0.65)'); text(t ? 'TIDE SEAL STOLEN' : 'EMBER SEAL STOLEN', W / 2, 112, t ? '#7fe0d0' : '#ffb040', 16, 'center'); text('+3000   ' + ['ONE', 'TWO', 'THREE'][G.seals.filter(Boolean).length - 1] + ' OF THREE STORM SEALS', W / 2, 138, '#fff', 8, 'center'); }
   if (G.paused) { R(0, 0, W, H, 'rgba(0,0,0,0.5)'); text('PAUSED', W / 2, 118, '#fff', 16, 'center'); text('PRESS P, ENTER OR PAUSE TO GO ON', W / 2, 140, '#ddd', 8, 'center'); }
 }
 function drawTitle() {
@@ -1200,6 +1459,7 @@ function drawTitle() {
   text('DOWN + B IN THE AIR: DIVE.  DOWN: CROUCH', 26, 212, '#e8d8d0', 7);
   text('PAUSE: P OR ENTER.  SOUND: M', 26, 224, '#e8d8d0', 7);
   text('HI ' + String(hi).padStart(7, '0'), 26, 248, '#ffd34a', 8);
+  if (b2Open()) text('HOLD DOWN AND PRESS JUMP: START AT THE FLOODED FOUNDRY', 26, 140, '#7fe0d0', 7);
 }
 function drawStory() {
   R(0, 0, W, H, '#0c0608');
@@ -1219,19 +1479,19 @@ function drawStory() {
 function drawCard() {
   R(0, 0, W, H, '#0c0608');
   text('ACT I: THE RANSOM', W / 2, 62, '#c9b8a8', 9, 'center');
-  text('BOARD 1', W / 2, 82, '#c9b8a8', 10, 'center');
-  text('BURNING TERRACES', W / 2, 98, '#ff9a4a', 18, 'center');
-  text('CUT THE TWO COUNTERWEIGHT ROPES, RIDE THE TERRACES UP,', W / 2, 138, '#e8e0d8', 8, 'center');
-  text('AND STEAL THE EMBER SEAL FROM THE HILLSIDE SHRINE.', W / 2, 152, '#e8e0d8', 8, 'center');
-  spr('seals', 'ember', W / 2, 214, 1, { s: 0.9 });
+  text('BOARD ' + S.id, W / 2, 82, '#c9b8a8', 10, 'center');
+  text(S.name, W / 2, 98, S.color, 18, 'center');
+  text(S.card[0], W / 2, 138, '#e8e0d8', 8, 'center');
+  text(S.card[1], W / 2, 152, '#e8e0d8', 8, 'center');
+  spr('seals', S.seal, W / 2, 214, 1, { s: 0.9 });
 }
 function drawEnd() {
   R(0, 0, W, H, '#0c0608');
-  text('THE EMBER SEAL IS YOURS', W / 2, 40, '#ffb040', 14, 'center');
+  text(G.seals[1] ? 'THE TIDE SEAL IS YOURS' : 'THE EMBER SEAL IS YOURS', W / 2, 40, G.seals[1] ? '#7fe0d0' : '#ffb040', 14, 'center');
   ['ember', 'tide', 'gale'].forEach((k, i) => spr('seals', k, W / 2 - 50 + i * 50, 112, 1, { s: 1, alpha: G.seals[i] ? 1 : 0.2 }));
   text('SCORE ' + G.score + '    HI ' + hi, W / 2, 130, '#fff', 9, 'center');
-  text('NEXT: THE FLOODED FOUNDRY AND THE TIDE SEAL.', W / 2, 160, '#c8b8a8', 8, 'center');
-  text('THIS FIRST BUILD ENDS HERE.', W / 2, 174, '#c8b8a8', 8, 'center');
+  text(G.seals[1] ? 'NEXT: THE PAPER SHRINE AND THE GALE SEAL.' : 'NEXT: THE FLOODED FOUNDRY AND THE TIDE SEAL.', W / 2, 160, '#c8b8a8', 8, 'center');
+  text('THIS BUILD ENDS HERE.', W / 2, 174, '#c8b8a8', 8, 'center');
   if (G.timer > 60 && (G.t >> 5) & 1) text('PRESS JUMP FOR THE TITLE', W / 2, 226, '#ddd', 8, 'center');
 }
 function drawGameOver() {
@@ -1239,7 +1499,7 @@ function drawGameOver() {
   spr('yasuke', 'kneel', W / 2, 200, 1, { s: 0.6 });
   text('GAME OVER', W / 2, 60, '#c0262e', 22, 'center');
   text('SCORE ' + G.score + '    HI ' + hi, W / 2, 94, '#fff', 9, 'center');
-  if (G.timer > 50 && (G.t >> 5) & 1) text('PRESS JUMP TO TRY BURNING TERRACES AGAIN', W / 2, 226, '#ddd', 8, 'center');
+  if (G.timer > 50 && (G.t >> 5) & 1) text('PRESS JUMP TO TRY ' + S.name + ' AGAIN', W / 2, 226, '#ddd', 8, 'center');
 }
 
 // ---------------------------------------------------------------- pause, mute, touch

@@ -36,5 +36,8 @@ for nm, k in (('cwS', 0.56), ('cwL', 1.0)):
 add('lift', 'lift_deck.png', (67, 236, 370, 391), 0.51)
 add('door', 'shrine_door.png', (8, 52, 403, 386), 0.66)
 add('bridge', 'rope_bridge.png', (27, 200, 419, 374), 0.6)
+bg = Image.open(os.path.join(E, 'bg02_flooded_foundry.png')).convert('RGB').resize((1088, 612), Image.LANCZOS)
+out['bg2'] = {'src': url(bg, 'JPEG'), 'w': 1088, 'h': 612}
+add('gantry', 'iron_gantry.png', (7, 105, 407, 381), 0.6)
 json.dump(out, open(os.path.join(D, 'env.json'), 'w'))
 print({k: (v['w'], v['h'], len(v['src'])) for k, v in out.items()})
