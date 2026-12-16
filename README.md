@@ -11,7 +11,7 @@ Open `index.html` in any modern browser. It's one file with nothing to install. 
 | Move | Arrow keys or A / D |
 | Jump (hold to leap higher, keep holding to glide) | Space, X or K |
 | Sword | Z or J |
-| Throw a bronze seal | C or L, or Up + sword |
+| Throw a bronze seal | C or L (hold to keep throwing), or Up + sword |
 | Descending slash | Down + sword in the air |
 | Brace on marked walls | Hold toward the wall in the air, then jump |
 | Pause | P, Esc or Enter |
@@ -22,6 +22,7 @@ On phones and tablets the on-screen pad appears automatically.
 
 - Burning Terraces: cut counterweight ropes to raise the lifts, bounce off the war drum, ring the gong to lower the rope bridge.
 - Guards and pilgrims keep arriving, marching in or dropping from above. Slash a thrown charm to knock it back.
+- Lightning scrolls: grab one and lightning strikes down every enemy on screen.
 - Shiori, guardian of the Ember Seal, at the hillside shrine.
 - Original music: arcade themes in Japanese scales and a boom-bap beat for the board.
 

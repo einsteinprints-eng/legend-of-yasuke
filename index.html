@@ -79,7 +79,7 @@ kbd{font:600 12px ui-monospace,monospace;padding:1px 5px;border:1px solid var(--
 <li><b>A (jump):</b> <kbd>Space</kbd> or <kbd>X</kbd>. Hold for a tall leap, let go early for a short one. Keep holding on the way down to glide.</li>
 <li><b>Wall brace:</b> in the air, hold toward a wall striped red and white to brace on it, then press jump to push off.</li>
 <li><b>B (sword):</b> <kbd>Z</kbd>. Cuts ropes and paper charms, and knocks charms back at whoever threw them.</li>
-<li><b>Bronze seal:</b> <kbd>↑</kbd> + <kbd>Z</kbd>, or <kbd>C</kbd> on its own. Thrown straight ahead, as many as you like. It rings far gongs and interrupts casters.</li>
+<li><b>Bronze seal:</b> <kbd>↑</kbd> + <kbd>Z</kbd>, or <kbd>C</kbd> on its own. Hold <kbd>C</kbd> to keep throwing, up to four in the air. It rings far gongs and interrupts casters.</li>
 <li><b>Descending slash:</b> <kbd>↓</kbd> + <kbd>Z</kbd> in the air. Land it on the red drum to bounce up high.</li>
 <li><kbd>P</kbd> or <kbd>Enter</kbd> pauses. <kbd>↓</kbd> + jump drops through a wooden ledge.</li>
 <li>On a phone, turn it sideways. Left thumb moves, right thumb jumps, slashes and throws. Push the pad up while pressing SWORD to throw a seal.</li>
@@ -92,6 +92,7 @@ kbd{font:600 12px ui-monospace,monospace;padding:1px 5px;border:1px solid var(--
 <li><b>Shiori:</b> guardian of the Ember Seal. Jump her rope dart, then strike while she reels it in. At half strength she fights from the shrine walls.</li>
 <li><b>Health:</b> 3 lives and 4 health pips. A fall costs a life. You come back at the last stone lantern with full health.</li>
 <li><b>Pickups:</b> the red rice charm restores a pip, the bronze crest blocks one hit, and an ivory token, hidden off the main path, is an extra life.</li>
+<li><b>Lightning scroll:</b> a blue-marked scroll. Grab it and lightning strikes down every enemy on screen and burns their charms out of the air. There's one at the foot of the hill and one on the summit path.</li>
 </ul>
 </div>
 <div class="card">
@@ -257,6 +258,7 @@ function sfx(n) {
     case 'dart': noise(t, 0.18, 0.18, 1800); tone(1200, t, 0.18, 'sawtooth', 0.03, sfxGain, 500); break;
     case 'fire': noise(t, 0.45, 0.16, 200); break;
     case 'boss': tone(80, t, 0.6, 'sawtooth', 0.15, sfxGain, 50); break;
+    case 'thunder': noise(t, 0.08, 0.6, 5000); noise(t + 0.05, 1.1, 0.5, 160); tone(60, t + 0.04, 1.0, 'sawtooth', 0.2, sfxGain, 30); tone(1800, t, 0.12, 'square', 0.05, sfxGain, 300); break;
     case 'seal-get': [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * Math.pow(2, s / 12), t + i * 0.07, 0.3, 'triangle', 0.12, sfxGain)); break;
   }
 }
@@ -376,7 +378,7 @@ setInterval(() => {
 // ---------------------------------------------------------------- game state
 let hi = 0; try { hi = +localStorage.getItem('yasuke_hi') || 0; } catch (e) {}
 const G = { state: 'title', t: 0, timer: 0, score: 0, lives: 3, hp: 4, shield: false, seals: [false, false, false], paused: false, muted: false, flash: 0, shake: 0, hitstop: 0, banner: null };
-let S = null, P = null, E = [], B = [], PART = [], FX = [], CORPSE = [];
+let S = null, P = null, E = [], B = [], PART = [], FX = [], CORPSE = [], BOLT = [];
 const cam = { x: 0, y: 0 };
 function addScore(n, x, y) {
   G.score += n;
@@ -402,6 +404,7 @@ function buildBoard() {
   sol(620, 176, 140, 54, 'terrace');
   plat(220, 160, 70); plat(430, 120, 80); plat(560, 92, 56);
   s.items.push({ type: 'rice', x: 470, y: 104 });
+  s.items.push({ type: 'scroll', x: 255, y: 144 });
   s.vents.push({ x: 570, y: 230, ph: 0 });
   s.placed.push(['guard', 380, 200, 310, 510], ['pilgrim', 690, 176], ['guard', 900, 230, 800, 1020], ['pilgrim', 588, 92]);
   // --- the counterweight cliff
@@ -424,6 +427,7 @@ function buildBoard() {
   s.items.push({ type: 'crest', x: 1812, y: -582 });
   s.hints.push({ x0: 1700, x1: 1880, y0: -340, y1: -280, txt: 'DOWN + B IN THE AIR: DESCENDING SLASH. BOUNCE OFF THE DRUM' });
   sol(2000, -320, 120, 30, 'terrace');
+  s.items.push({ type: 'scroll', x: 2100, y: -336 });
   s.placed.push(['guard', 1950, -290, 1880, 1990], ['pilgrim', 2070, -320], ['guard', 2180, -290, 2130, 2250]);
   s.vents.push({ x: 2150, y: -290, ph: 30 });
   // fire pit under a low rock overhang: too wide to glide across, so ring the far gong to lower the bridge
@@ -508,7 +512,7 @@ function startBoard() {
   S.cp = 0; S.locked = false;
   E = S.placed.map(makeEnemy);
   S.boss = makeShiori();
-  B = []; PART = []; FX = []; CORPSE = []; G.banner = null;
+  B = []; PART = []; FX = []; CORPSE = []; BOLT = []; G.banner = null;
   G.hp = 4; G.shield = false;
   P = newPlayer(S.cps[0].x, S.cps[0].y);
   snapCam();
@@ -623,7 +627,7 @@ function updatePlayer() {
   const bd = bounds(); p.x = clamp(p.x, bd[0], bd[1]);
   // attacks: B slashes, Up + B throws a seal, Down + B in the air dives
   if (ctl && press.sword) p.swordBuf = 6; else if (p.swordBuf > 0) p.swordBuf--;
-  if (ctl && press.star) { p.swordBuf = 0; throwSeal(); }
+  if (ctl && (press.star || (held.star && p.throwCd <= 0))) { p.swordBuf = 0; throwSeal(); }
   else if (p.swordBuf > 0 && held.up && ctl) { p.swordBuf = 0; throwSeal(); }
   else if (p.swordBuf > 0 && held.down && !p.onGround && !p.brace && !p.dive && ctl) { p.swordBuf = 0; p.dive = true; p.slash = 0; p.glide = false; p.vx *= 0.5; sfx('slash'); }
   else if (p.swordBuf > 0 && p.slashCd <= 0 && !p.dive && ctl) {
@@ -653,9 +657,9 @@ function slashBox() {
 function diveBox() { const p = P; return p.dive ? [p.x - 10, p.y - 10, 20, 18] : null; }
 function throwSeal() {
   const p = P;
-  if (p.throwCd > 0 || p.brace || B.filter(b => b.own === 'p' && b.kind === 'seal').length >= 2) return;
-  p.throwT = 12; p.throwCd = 16; p.slash = 0;
-  B.push({ own: 'p', kind: 'seal', x: p.x + p.face * 12, y: p.y - (p.crouch ? 14 : 22), vx: p.face * 6.2, vy: 0, life: 110 });
+  if (p.throwCd > 0 || p.brace || B.filter(b => b.own === 'p' && b.kind === 'seal').length >= 4) return;
+  p.throwT = 8; p.throwCd = 7; p.slash = 0;
+  B.push({ own: 'p', kind: 'seal', x: p.x + p.face * 12, y: p.y - (p.crouch ? 14 : 22), vx: p.face * 7.6, vy: 0, life: 90 });
   sfx('seal');
 }
 function hurtPlayer(fromX) {
@@ -929,9 +933,38 @@ function updateItems() {
       if (it.type === 'rice') { G.hp = Math.min(4, G.hp + 1); sfx('pick'); FX.push({ x: it.x, y: it.y - 10, txt: 'HEALTH +1', life: 60, c: '#ff9a9a' }); burst(it.x, it.y, '#ff6a6a', 12); }
       if (it.type === 'crest') { G.shield = true; sfx('pick'); FX.push({ x: it.x, y: it.y - 10, txt: 'BRONZE SHIELD', life: 70, c: '#e0a050' }); burst(it.x, it.y, '#e0a050', 14); }
       if (it.type === 'ivory') { G.lives++; sfx('life'); FX.push({ x: it.x, y: it.y - 10, txt: '1UP', life: 80, c: '#fff4d8' }); burst(it.x, it.y, '#fff4d8', 14); }
+      if (it.type === 'scroll') lightningScroll(it.x, it.y);
       if (it.type === 'ember') { G.seals[0] = true; addScore(3000, it.x, it.y - 20); sfx('seal-get'); G.flash = 24; G.state = 'clear'; G.timer = 260; burst(it.x, it.y, '#ffb040', 30); }
     }
   }
+}
+// Lightning scroll: one use, strikes down every foe on screen and burns their charms out of the air.
+function lightningScroll(x, y) {
+  sfx('thunder'); G.flash = 28; G.shake = 10; G.hitstop = 4;
+  FX.push({ x, y: y - 14, txt: 'LIGHTNING SCROLL', life: 80, c: '#bfe4ff' });
+  burst(x, y, '#bfe4ff', 18);
+  let n = 0;
+  for (const e of E) {
+    if (e.dead || !onScreen(e.x, e.y - 15, 12)) continue;
+    e.hp = 1; e.flash = 0;
+    if (hitEnemy(e)) { n++; BOLT.push({ x: e.x, y0: cam.y - 4, y1: e.y - 10, life: 16, seed: Math.random() * 100 }); burst(e.x, e.y - 14, '#e8f6ff', 10); }
+  }
+  for (const b of B) if (b.own === 'e' && onScreen(b.x, b.y, 12)) { b.life = 0; sparks(b.x, b.y); }
+  B = B.filter(b => b.life > 0);
+  if (n > 1) addScore(500 * n, P.x, P.y - 50);
+}
+function drawBolts() {
+  for (const b of BOLT) {
+    const a = Math.min(1, b.life / 8);
+    ctx.strokeStyle = 'rgba(190,228,255,' + (0.45 * a) + ')'; ctx.lineWidth = 5; boltPath(b); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = 1.5; boltPath(b); ctx.stroke();
+  }
+}
+function boltPath(b) {
+  const n = 9, h = (b.y1 - b.y0) / n;
+  ctx.beginPath(); ctx.moveTo(b.x, b.y0);
+  for (let i = 1; i < n; i++) ctx.lineTo(b.x + Math.sin(b.seed + i * 2.3 + (G.t >> 1)) * 7, b.y0 + h * i);
+  ctx.lineTo(b.x, b.y1);
 }
 function burst(x, y, c, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = rnd(0.5, 3.5); PART.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, life: 20 + Math.random() * 20, c, s: 2, g: 0.12 }); } }
 function sparks(x, y) { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; PART.push({ x, y, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 2.5, life: 12, c: '#fff6a0', s: 1 }); } }
@@ -942,6 +975,8 @@ function ambient() {
 function updateParts() {
   for (const c of CORPSE) { c.t++; c.x += c.vx; c.vx *= 0.88; }
   CORPSE = CORPSE.filter(c => c.t < 40);
+  for (const b of BOLT) b.life--;
+  BOLT = BOLT.filter(b => b.life > 0);
   for (const p of PART) { p.x += p.vx + (p.sway !== undefined ? Math.sin((G.t + p.sway * 50) * 0.04) * 0.4 : 0); p.y += p.vy; if (p.g) p.vy += p.g; p.life--; }
   PART = PART.filter(p => p.life > 0 && p.y > cam.y - 20 && p.y < cam.y + H + 20);
   if (PART.length > 500) PART.splice(0, PART.length - 500);
@@ -1177,6 +1212,12 @@ function drawItem(it) {
   if (it.type === 'rice') { R(it.x - 4, by - 5, 8, 10, '#c0262e'); R(it.x - 3, by - 4, 6, 3, '#f4ecd8'); R(it.x - 1, by - 8, 2, 3, '#e0b04a'); R(it.x - 4, by + 5, 8, 1, '#7a1a1a'); }
   if (it.type === 'crest') { ctx.fillStyle = '#9a6a2a'; ctx.beginPath(); ctx.arc(it.x, by, 6, 0, 6.28); ctx.fill(); ctx.fillStyle = '#e0a050'; ctx.beginPath(); ctx.arc(it.x, by, 4, 0, 6.28); ctx.fill(); R(it.x - 1, by - 3, 2, 6, '#9a6a2a'); R(it.x - 3, by - 1, 6, 2, '#9a6a2a'); }
   if (it.type === 'ivory') { R(it.x - 4, by - 6, 8, 12, '#f4ecd8'); R(it.x - 3, by - 5, 6, 1, '#c8b890'); R(it.x - 2, by - 2, 4, 4, '#b3262e'); R(it.x - 4, by + 6, 8, 1, '#8a7a5a'); }
+  if (it.type === 'scroll') {
+    ctx.fillStyle = 'rgba(160,210,255,' + (0.18 + Math.sin(G.t * 0.15) * 0.06) + ')'; ctx.beginPath(); ctx.arc(it.x, by, 13, 0, 6.28); ctx.fill();
+    R(it.x - 7, by - 4, 14, 8, '#efe3c4'); R(it.x - 8, by - 5, 2, 10, '#7a3a1a'); R(it.x + 6, by - 5, 2, 10, '#7a3a1a');
+    R(it.x - 8, by - 6, 2, 1, '#e0b04a'); R(it.x + 6, by - 6, 2, 1, '#e0b04a'); R(it.x - 8, by + 5, 2, 1, '#e0b04a'); R(it.x + 6, by + 5, 2, 1, '#e0b04a');
+    R(it.x, by - 3, 2, 2, '#2a6ac0'); R(it.x - 1, by - 1, 2, 2, '#2a6ac0'); R(it.x + 1, by - 1, 1, 1, '#2a6ac0'); R(it.x, by, 2, 2, '#2a6ac0'); R(it.x - 1, by + 2, 1, 1, '#2a6ac0');
+  }
   if (it.type === 'ember') { ctx.fillStyle = 'rgba(255,160,60,0.25)'; ctx.beginPath(); ctx.arc(it.x, by, 18 + Math.sin(G.t * 0.2) * 2, 0, 6.28); ctx.fill(); spr('seals', 'ember', it.x, by + 13, 1, { s: 0.9 }); }
   if ((G.t >> 3) % 3 === 0) R(it.x + rnd(-6, 6), by + rnd(-6, 6), 1, 1, '#fff');
 }
@@ -1188,6 +1229,7 @@ function drawBullets() {
 }
 function drawParts() {
   for (const p of PART) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.s, p.s); }
+  drawBolts();
   for (const f of FX) text(f.txt, f.x, f.y, f.c || '#fff', 7, 'center');
 }
 function drawWorld() {
