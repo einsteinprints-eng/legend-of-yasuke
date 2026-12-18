@@ -39,5 +39,10 @@ add('bridge', 'rope_bridge.png', (27, 200, 419, 374), 0.6)
 bg = Image.open(os.path.join(E, 'bg02_flooded_foundry.png')).convert('RGB').resize((1088, 612), Image.LANCZOS)
 out['bg2'] = {'src': url(bg, 'JPEG'), 'w': 1088, 'h': 612}
 add('gantry', 'iron_gantry.png', (7, 105, 407, 381), 0.6)
+for i, f in ((3, 'bg03_paper_shrine'), (4, 'bg04_thunder_causeway'), (5, 'bg05_bell_tower_prison'), (6, 'bg06_sky_shrine'), (7, 'bg07_storm_altar'), (8, 'bg08_raven_gate')):
+    bg = Image.open(os.path.join(E, f + '.png')).convert('RGB').resize((1088, 612), Image.LANCZOS)
+    out['bg%d' % i] = {'src': url(bg, 'JPEG', 84), 'w': 1088, 'h': 612}
+add('frost', 'frosted_ledge.png', (30, 248, 414, 385), 0.5)
+add('altar', 'altar_platform.png', (0, 234, 450, 385), 0.5)
 json.dump(out, open(os.path.join(D, 'env.json'), 'w'))
 print({k: (v['w'], v['h'], len(v['src'])) for k, v in out.items()})

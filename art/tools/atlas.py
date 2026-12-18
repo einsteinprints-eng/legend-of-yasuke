@@ -25,9 +25,11 @@ def build(name, items):
     at=Image.new('RGBA',(W,Hh),(0,0,0,0)); x=0; meta={}
     for k,img,pv in items:
         at.paste(img,(x,0)); meta[k]=[x,0,img.width,img.height,round(pv,1),img.height]; x+=img.width+2
+    if name in QUANT: at=at.quantize(colors=QUANT[name], method=Image.FASTOCTREE)
     buf=io.BytesIO(); at.save(buf,'PNG',optimize=True)
     pass
     return {'src':'data:image/png;base64,'+base64.b64encode(buf.getvalue()).decode(),'f':meta}, len(buf.getvalue())
+QUANT={'dragon':96,'trans':96,'cut':128,'arashi':128,'akane':96,'toma':96,'renb':96,'hanaw':96}
 out={}
 # Yasuke
 im,b=frames('yasuke.png',10)
@@ -91,5 +93,45 @@ for n,bx in zip(['idle','crouch','leap','sweep','stagger'],nb):
         A2=np.array(im)[bx[1]:bx[3],bx[0]:bx[2],3]>60; h=A2.shape[0]; xs=np.where(A2[int(h*0.9):])[1]; xs=xs[xs>A2.shape[1]*0.35]; pv=xs.mean()*NS
     items.append((n,img,pv))
 out['nami'],n8=build('nami',items)
+def feetpv(im,bx,sc,minfrac=0.0,maxfrac=1.0):
+    A2=np.array(im)[bx[1]:bx[3],bx[0]:bx[2],3]>60; h=A2.shape[0]; xs=np.where(A2[int(h*0.9):])[1]
+    w=A2.shape[1]; xs=xs[(xs>=w*minfrac)&(xs<=w*maxfrac)]; return (xs.mean() if len(xs) else w/2)*sc
+def sheet(name, file, names, boxes, sc, pvfix=None, torso=()):
+    im,_=frames(file,10); items=[]
+    for n,bx in zip(names,boxes):
+        bx=tuple(int(v) for v in bx); img,pv=prep(im,bx,sc,None,n in torso)
+        if pvfix and n in pvfix: pv=feetpv(im,bx,sc,*pvfix[n])
+        items.append((n,img,pv))
+    o,_n=build(name,items); return o
+def bysheet(file): return [tuple(int(v) for v in b) for b in frames(file,10)[1]]
+# Akane (faces left): raise and cast touch on the sheet, split at x 859
+ab=bysheet('akane.png')
+out['akane']=sheet('akane','akane.png',['idle','float','raise','cast','recoil'],[ab[0],ab[1],(643,28,859,333),(859,28,1229,333),ab[3]],66/287,{'cast':(0.45,1.0)},('float',))
+# Toma (faces left)
+tb=bysheet('toma.png')
+out['toma']=sheet('toma','toma.png',['idle','march','bash','recoil'],tb,74/227,{'bash':(0.3,1.0)})
+# Ren as a fighter (faces left), from his own sheet
+rb=bysheet('ren.png')
+out['renb']=sheet('renb','ren.png',['idle','step','ring','stagger'],rb,62/236,{'ring':(0.3,1.0),'stagger':(0.2,0.8)})
+# Arashi, human (faces left)
+hb=bysheet('arashi_human.png')
+out['arashi']=sheet('arashi','arashi_human.png',['idle','thrust','charge','kneel'],hb,86/230,{'thrust':(0.3,1.0),'kneel':(0.2,0.9)})
+# Arashi, dragon (faces left): body pivot, drawn from its centre
+db=bysheet('arashi_dragon.png')
+im,_=frames('arashi_dragon.png',10); items=[]
+DS=230/264
+for n,bx in zip(['hover','breath','coil','collapse'],db):
+    img,pv=prep(im,bx,DS); items.append((n,img,img.width-(bx[2]-bx[0]-0)*DS*0.5 if False else pv))
+out['dragon'],_=build('dragon',items)
+# transformation sheet: four stages, then effects
+xb=bysheet('transformation.png')
+TS=230/390
+out['trans']=sheet('trans','transformation.png',['t0','t1','t2','t3','bolt','portal','sparks','sash'],xb,TS,{'t0':(0.0,1.0)})
+# cutscene panels (Yasuke at about 1.6 times game size)
+cb=bysheet('cutscene.png')
+out['cut']=sheet('cut','cutscene.png',['renbell','handoff','cell','walk','kidnap','reunion'],cb,130/400)
+# Hana: walking and kneeling
+hb2=bysheet('hana.png')
+out['hanaw']=sheet('hanaw','hana.png',['walkA','walkB','walkC','scared','kneel','tear','tie','reach'],hb2,78/417)
 json.dump(out,open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'atlas.json'),'w'))
-print(n1,n2,n3,n4,n5, {k:v['f'] for k,v in out.items()})
+print({k:len(v['src']) for k,v in out.items()})
